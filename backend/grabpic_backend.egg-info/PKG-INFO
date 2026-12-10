@@ -1,0 +1,32 @@
+Metadata-Version: 2.4
+Name: grabpic-backend
+Version: 0.1.0
+Summary: GRABPIC Phase 1 Backend API — Auth, Events, Dual Storage, Dynamic QR, and Bulk Photo Uploads
+Requires-Python: <3.14,>=3.12
+Requires-Dist: alembic>=1.14.0
+Requires-Dist: argon2-cffi>=23.1.0
+Requires-Dist: boto3>=1.35.0
+Requires-Dist: celery>=5.4.0
+Requires-Dist: cryptography>=44.0.0
+Requires-Dist: email-validator>=2.2.0
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: opencv-python-headless>=4.10.0
+Requires-Dist: pgvector>=0.3.6
+Requires-Dist: pillow>=11.0.0
+Requires-Dist: psycopg[binary]>=3.2.3
+Requires-Dist: pydantic>=2.10.0
+Requires-Dist: pydantic-settings>=2.6.0
+Requires-Dist: python-multipart>=0.0.12
+Requires-Dist: qrcode>=8.0
+Requires-Dist: redis>=5.2.0
+Requires-Dist: sqlalchemy[asyncio]>=2.0.36
+Requires-Dist: uvicorn[standard]>=0.32.0
+Provides-Extra: dev
+Requires-Dist: httpx>=0.28.0; extra == "dev"
+Requires-Dist: moto[s3,server]>=5.0.0; extra == "dev"
+Requires-Dist: pytest>=8.3.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.24.0; extra == "dev"
+Requires-Dist: pytest-cov>=6.0.0; extra == "dev"
+Requires-Dist: pyyaml>=6.0; extra == "dev"
+Requires-Dist: ruff>=0.8.0; extra == "dev"
+Requires-Dist: zxing-cpp>=2.2.0; extra == "dev"

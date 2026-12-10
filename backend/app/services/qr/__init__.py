@@ -1,0 +1,1 @@
+"""QR services package."""

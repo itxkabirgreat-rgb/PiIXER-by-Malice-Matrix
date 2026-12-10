@@ -1,0 +1,70 @@
+[project]
+name = "grabpic-backend"
+version = "0.1.0"
+description = "GRABPIC Phase 1 Backend API — Auth, Events, Dual Storage, Dynamic QR, and Bulk Photo Uploads"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "alembic>=1.14.0",
+    "argon2-cffi>=23.1.0",
+    "boto3>=1.35.0",
+    "celery>=5.4.0",
+    "cryptography>=44.0.0",
+    "email-validator>=2.2.0",
+    "fastapi>=0.115.0",
+    "opencv-python-headless>=4.10.0",
+    "pgvector>=0.3.6",
+    "pillow>=11.0.0",
+    "psycopg[binary]>=3.2.3",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "python-multipart>=0.0.12",
+    "qrcode>=8.0",
+    "redis>=5.2.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx>=0.28.0",
+    "moto[s3,server]>=5.0.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "pyyaml>=6.0",
+    "ruff>=0.8.0",
+    "zxing-cpp>=2.2.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "ignore::DeprecationWarning:botocore.*",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = [
+    "S101",  # assert allowed in tests and internal invariants
+    "B008",  # FastAPI Depends(...) in function signatures
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S107", "S108"]
+"migrations/**" = ["E501"]
