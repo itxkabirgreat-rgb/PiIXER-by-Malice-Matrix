@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config as AlembicConfig
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,10 +22,16 @@ from app.services.auth.passwords import hash_password
 
 
 async def test_alembic_current_matches_head(db_session: AsyncSession) -> None:
+    backend_dir = Path(__file__).resolve().parents[1]
+    alembic_cfg = AlembicConfig(str(backend_dir / "alembic.ini"))
+    alembic_cfg.set_main_option("path_separator", "os")
+    alembic_cfg.set_main_option("script_location", str(backend_dir / "migrations"))
+    expected_head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
     version = (
         await db_session.execute(text("SELECT version_num FROM alembic_version"))
     ).scalar_one()
-    assert version == "0001_initial_phase1_schema"
+    assert version == expected_head
+    assert expected_head == "0002_phase2_faces_and_jobs"
 
 
 def test_alembic_downgrade_and_upgrade_roundtrip() -> None:

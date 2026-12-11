@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import auth, events, health, photos, public, qr, storage
+from app.api import auth, events, health, photos, processing, public, qr, storage
 from app.core.config import Settings, get_settings
 from app.core.database import dispose_engine
 from app.core.exceptions import AppError
@@ -167,6 +167,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(events.router)
     app.include_router(storage.router)
     app.include_router(photos.router)
+    app.include_router(processing.router)
     app.include_router(qr.router)
     app.include_router(public.router)
 

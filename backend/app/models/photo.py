@@ -26,6 +26,7 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.event import Event
+    from app.models.face import Face
     from app.models.job import ProcessingJob
 
 
@@ -92,7 +93,10 @@ class Photo(Base):
             name="valid_photo_upload_status",
         ),
         CheckConstraint(
-            "processing_status IN ('PENDING', 'QUEUED', 'PROCESSING', 'COMPLETED', 'FAILED')",
+            "processing_status IN ("
+            "'PENDING', 'QUEUED', 'PROCESSING', 'COMPLETED', "
+            "'COMPLETED_NO_FACES', 'PARTIALLY_COMPLETED', 'FAILED', 'RETRYING'"
+            ")",
             name="valid_photo_processing_status",
         ),
         UniqueConstraint("storage_provider", "storage_key", name="uq_photos_provider_key"),
@@ -130,6 +134,12 @@ class Photo(Base):
     processing_status: Mapped[str] = mapped_column(
         String(32), nullable=False, default="QUEUED", server_default="QUEUED"
     )
+    faces_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    processing_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    processing_error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     capture_timestamp: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -141,6 +151,9 @@ class Photo(Base):
     )
 
     event: Mapped[Event] = relationship("Event", back_populates="photos")
+    faces: Mapped[list[Face]] = relationship(
+        "Face", back_populates="photo", cascade="all, delete-orphan"
+    )
     processing_jobs: Mapped[list[ProcessingJob]] = relationship(
         "ProcessingJob", back_populates="photo", cascade="all, delete-orphan"
     )

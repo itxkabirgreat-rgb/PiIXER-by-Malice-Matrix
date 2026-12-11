@@ -26,7 +26,7 @@ from app.core.exceptions import (
 from app.core.logging import get_logger, log_event
 from app.models.deletion import StorageDeletionTask
 from app.models.event import Event
-from app.models.job import ProcessingJob
+from app.models.job import ProcessingJob, build_job_idempotency_key
 from app.models.photo import Photo, UploadBatch, UploadBatchItem
 from app.models.user import User
 from app.repositories.audit import record_audit_log
@@ -40,6 +40,7 @@ from app.schemas.photos import (
     UploadBatchSummaryResponse,
 )
 from app.services.events.service import get_owned_event
+from app.services.jobs.pipeline import enqueue_photo_processing
 from app.services.photos.validator import (
     ALLOWED_CONTENT_TYPES,
     ALLOWED_EXTENSIONS,
@@ -80,6 +81,8 @@ def build_photo_response(photo: Photo) -> PhotoResponse:
         height=photo.height,
         upload_status=photo.upload_status,
         processing_status=photo.processing_status,
+        faces_count=photo.faces_count,
+        processed_at=photo.processed_at,
         capture_timestamp=photo.capture_timestamp,
         created_at=photo.created_at,
         download_url=f"/api/photos/{photo.id}?variant=original",
@@ -289,8 +292,10 @@ async def _process_single_photo_bytes(
             photo_id=photo.id,
             event_id=event_id,
             job_type="face_index",
+            idempotency_key=build_job_idempotency_key("face_index", photo.id),
             status="QUEUED",
             attempts=0,
+            max_attempts=settings.processing_job_max_attempts,
         )
         db.add(job)
 
@@ -315,6 +320,8 @@ async def _process_single_photo_bytes(
 
         await db.commit()
         await db.refresh(photo)
+        if settings.celery_auto_enqueue_on_upload:
+            enqueue_photo_processing(photo.id, settings=settings)
         log_event(
             logger,
             logging.INFO,
@@ -751,7 +758,10 @@ async def complete_cloud_photo_upload(
                 photo_id=photo.id,
                 event_id=event.id,
                 job_type="face_index",
+                idempotency_key=build_job_idempotency_key("face_index", photo.id),
                 status="QUEUED",
+                attempts=0,
+                max_attempts=cfg.processing_job_max_attempts,
             )
         )
         event.storage_locked = True
@@ -764,6 +774,8 @@ async def complete_cloud_photo_upload(
         )
         await db.commit()
         await db.refresh(photo)
+        if cfg.celery_auto_enqueue_on_upload:
+            enqueue_photo_processing(photo.id, settings=cfg)
         return build_photo_response(photo)
     except Exception:
         await db.rollback()

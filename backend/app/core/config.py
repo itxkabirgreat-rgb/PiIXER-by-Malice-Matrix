@@ -99,6 +99,15 @@ class Settings(BaseSettings):
     vision_detector_top_k: int = Field(default=5000, ge=50, le=20000)
     vision_min_blur_variance: float = Field(default=15.0, ge=0.0, le=10000.0)
     vision_min_face_in_bounds_ratio: float = Field(default=0.5, ge=0.1, le=1.0)
+    vision_embedding_dimension: int = Field(default=128, ge=16, le=4096)
+
+    # Background Processing & Retry Policy (Phase 2 Part 2)
+    celery_auto_enqueue_on_upload: bool = True
+    celery_broker_connect_timeout_seconds: float = Field(default=1.0, ge=0.1, le=30.0)
+    processing_job_max_attempts: int = Field(default=3, ge=1, le=20)
+    processing_retry_backoff_base_seconds: int = Field(default=30, ge=1, le=3600)
+    processing_retry_backoff_max_seconds: int = Field(default=900, ge=10, le=86400)
+    processing_stuck_timeout_seconds: int = Field(default=300, ge=30, le=86400)
 
     @field_validator("database_url")
     @classmethod

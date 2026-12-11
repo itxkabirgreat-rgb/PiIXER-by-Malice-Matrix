@@ -75,7 +75,7 @@ async def build_event_response(
 
     queued_stmt = select(func.count(ProcessingJob.id)).where(
         ProcessingJob.event_id == event.id,
-        ProcessingJob.status == "QUEUED",
+        ProcessingJob.status.in_(["PENDING", "QUEUED", "PROCESSING", "RETRYING"]),
     )
     queued_count = (await db.execute(queued_stmt)).scalar_one()
 

@@ -26,6 +26,8 @@ class PhotoResponse(BaseModel):
     height: int
     upload_status: str
     processing_status: str
+    faces_count: int = 0
+    processed_at: datetime | None = None
     capture_timestamp: datetime | None
     created_at: datetime
     download_url: str
