@@ -282,8 +282,10 @@ async def test_20_session_cookie_security_attributes(
     clean_db: None, tmp_path
 ) -> None:
     prod_like_settings = Settings(
+        _env_file=None,
         app_env="production",
         secret_key="x" * 64,
+        token_encryption_key="y" * 64,
         public_base_url="https://grabpic.example.com",
         cors_origins="https://grabpic.example.com",
         database_url="postgresql+psycopg://grabpic:grabpic_dev_password@127.0.0.1:5432/grabpic_test",

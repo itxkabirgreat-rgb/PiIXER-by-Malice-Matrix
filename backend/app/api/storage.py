@@ -116,6 +116,16 @@ async def get_storage_usage(
     rows = (await db.execute(stmt)).all()
     db_stats = {row[0]: (int(row[1]), int(row[2])) for row in rows}
 
+    event_rows = (
+        await db.execute(
+            select(Event.id, Event.storage_provider).where(Event.organizer_id == user.id)
+        )
+    ).all()
+    events_by_provider: dict[str, list[str]] = {"local": [], "s3": []}
+    for ev_id, ev_prov in event_rows:
+        if ev_prov in events_by_provider:
+            events_by_provider[ev_prov].append(str(ev_id))
+
     provider_usages: list[StorageProviderUsage] = []
     for provider_name in ("local", "s3"):
         backend = registry.get_backend(provider_name)
@@ -127,9 +137,10 @@ async def get_storage_usage(
 
         if health.configured and health.healthy:
             try:
-                stats = backend.calculate_usage()
-                obj_count = stats.object_count
-                total_bytes = stats.total_bytes
+                for ev_id in events_by_provider[provider_name]:
+                    stats = backend.calculate_usage(prefix=f"events/{ev_id}")
+                    obj_count += stats.object_count
+                    total_bytes += stats.total_bytes
             except Exception as exc:
                 err_msg = f"Unable to measure live usage ({exc.__class__.__name__})"
         elif not health.healthy:

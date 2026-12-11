@@ -21,11 +21,24 @@ def test_settings_rejects_invalid_database_url() -> None:
 
 
 def test_settings_rejects_localhost_public_url_in_production() -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="PUBLIC_BASE_URL"):
         Settings(
+            _env_file=None,
             app_env="production",
             secret_key="a" * 64,
+            token_encryption_key="b" * 64,
             public_base_url="http://localhost:3000",
+        )
+
+
+def test_settings_rejects_placeholder_token_encryption_key_in_production() -> None:
+    with pytest.raises(ValidationError, match="TOKEN_ENCRYPTION_KEY"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            secret_key="a" * 64,
+            token_encryption_key="replace-with-url-safe-base64-32-byte-fernet-key",
+            public_base_url="https://grabpic.example.com",
         )
 
 
@@ -62,6 +75,8 @@ def test_docker_compose_yaml_valid_and_has_persistent_volumes() -> None:
         assert vol in data["volumes"]
     backend_vols = data["services"]["backend"]["volumes"]
     assert any("grabpic_local_storage:" in str(v) for v in backend_vols)
+    assert data["services"]["backend"]["build"]["context"] == "."
+    assert data["services"]["frontend"]["build"]["context"] == "."
 
 
 def test_nginx_config_defines_required_upstreams_and_limits() -> None:

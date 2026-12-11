@@ -54,3 +54,9 @@ grabpic_backend.egg-info/SOURCES.txt
 grabpic_backend.egg-info/dependency_links.txt
 grabpic_backend.egg-info/requires.txt
 grabpic_backend.egg-info/top_level.txt
+tests/test_gate_a_infra.py
+tests/test_gate_b_database.py
+tests/test_gate_c_auth.py
+tests/test_gate_d_storage.py
+tests/test_gate_e_qr.py
+tests/test_gate_f_upload.py

@@ -39,3 +39,6 @@ local_storage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Vision ONNX weights (downloaded from opencv_zoo & verified by SHA-256; *.LICENSE.txt stay tracked)
+backend/vision_models/*.onnx

@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Continue"
-$Root = "c:\Pixer"
+$Root = Split-Path -Parent $PSScriptRoot
 $BackendDir = Join-Path $Root "backend"
 $FrontendDir = Join-Path $Root "frontend"
 $PythonExe = Join-Path $BackendDir ".venv\Scripts\python.exe"
@@ -13,10 +13,15 @@ $env:no_proxy = "127.0.0.1,localhost"
 $backendProc = $null
 $frontendProc = $null
 $exitCode = 1
+$startedServices = $false
 
 try {
-    & powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts\dev-services.ps1") -Action start
-    if ($LASTEXITCODE -ne 0) { throw "Failed to start PostgreSQL/Redis" }
+    $statusOut = (& powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts\dev-services.ps1") -Action status) | Out-String
+    if ($statusOut -match "DOWN") {
+        & powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts\dev-services.ps1") -Action start
+        if ($LASTEXITCODE -ne 0) { throw "Failed to start PostgreSQL/Redis" }
+        $startedServices = $true
+    }
 
     Push-Location $BackendDir
     & .\.venv\Scripts\alembic.exe upgrade head
@@ -24,7 +29,7 @@ try {
     Pop-Location
 
     $backendProc = Start-Process -FilePath $PythonExe `
-        -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000" `
+        -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000", "--loop", "app.core.loop:create_selector_event_loop" `
         -WorkingDirectory $BackendDir `
         -RedirectStandardOutput $BackendLog `
         -RedirectStandardError (Join-Path $ToolsRoot "e2e-backend.err.log") `
@@ -66,7 +71,9 @@ try {
     if ($backendProc -and -not $backendProc.HasExited) {
         & taskkill /PID $backendProc.Id /T /F 2>$null | Out-Null
     }
-    & powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts\dev-services.ps1") -Action stop | Out-Null
+    if ($startedServices) {
+        & powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts\dev-services.ps1") -Action stop | Out-Null
+    }
 }
 
 exit $exitCode

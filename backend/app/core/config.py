@@ -14,14 +14,16 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
+_BACKEND_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_PROJECT_BASE_DIR = _REPO_ROOT if (_REPO_ROOT / "backend").is_dir() else _BACKEND_ROOT
 
 
 class Settings(BaseSettings):
     """Centralized, validated application configuration."""
 
     model_config = SettingsConfigDict(
-        env_file=(str(_ROOT_ENV), ".env"),
+        env_file=(str(_REPO_ROOT / ".env"), str(_BACKEND_ROOT / ".env"), ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
@@ -82,6 +84,22 @@ class Settings(BaseSettings):
     max_concurrent_uploads: int = Field(default=4, ge=1, le=32)
     thumbnail_max_size: int = Field(default=640, ge=128, le=2048)
 
+    # Computer Vision Pipeline (Phase 2)
+    vision_models_dir: str = "./backend/vision_models"
+    vision_detector_model: str = "yunet_2026may"
+    vision_recognizer_model: str = "sface_2021dec"
+    vision_use_gpu: bool = False
+    vision_require_model_checksum: bool = True
+    vision_max_processing_dimension: int = Field(default=2048, ge=320, le=8192)
+    vision_min_image_dimension: int = Field(default=32, ge=16, le=512)
+    vision_max_faces_per_photo: int = Field(default=100, ge=1, le=1000)
+    vision_min_face_size: int = Field(default=24, ge=12, le=512)
+    vision_detector_score_threshold: float = Field(default=0.6, ge=0.1, le=0.99)
+    vision_detector_nms_threshold: float = Field(default=0.3, ge=0.05, le=0.95)
+    vision_detector_top_k: int = Field(default=5000, ge=50, le=20000)
+    vision_min_blur_variance: float = Field(default=15.0, ge=0.0, le=10000.0)
+    vision_min_face_in_bounds_ratio: float = Field(default=0.5, ge=0.1, le=1.0)
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: str) -> str:
@@ -132,6 +150,16 @@ class Settings(BaseSettings):
                 raise ValueError("SECRET_KEY must be replaced with a secure value in production")
             if len(self.secret_key) < 32:
                 raise ValueError("SECRET_KEY must be at least 32 characters in production")
+            if (
+                self.token_encryption_key
+                and (
+                    "replace-with" in self.token_encryption_key
+                    or "dev-insecure" in self.token_encryption_key
+                )
+            ):
+                raise ValueError(
+                    "TOKEN_ENCRYPTION_KEY must be replaced with a secure value in production"
+                )
 
         if self.cookie_secure is None:
             self.cookie_secure = self.app_env in {"staging", "production"} or (
@@ -143,9 +171,21 @@ class Settings(BaseSettings):
     def local_storage_root(self) -> Path:
         raw = Path(self.grabpic_local_storage_path).expanduser()
         if not raw.is_absolute():
-            repo_root = Path(__file__).resolve().parents[2]
-            raw = repo_root / raw
+            raw = _PROJECT_BASE_DIR / raw
         return raw.resolve(strict=False)
+
+    @property
+    def vision_models_root(self) -> Path:
+        raw = Path(self.vision_models_dir).expanduser()
+        if raw.is_absolute():
+            return raw.resolve(strict=False)
+        candidate = (_PROJECT_BASE_DIR / raw).resolve(strict=False)
+        if candidate.exists():
+            return candidate
+        backend_candidate = (_BACKEND_ROOT / "vision_models").resolve(strict=False)
+        if backend_candidate.exists():
+            return backend_candidate
+        return candidate
 
     @property
     def cors_origin_list(self) -> list[str]:

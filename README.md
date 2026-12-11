@@ -72,7 +72,7 @@ cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\alembic.exe upgrade head
-.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000 --loop app.core.loop:create_selector_event_loop
 
 # 4. In a second PowerShell window — Frontend setup & dev server
 cd frontend

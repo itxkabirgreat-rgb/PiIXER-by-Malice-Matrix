@@ -17,9 +17,13 @@ $PgIsReady = Join-Path $PgBin "pg_isready.exe"
 $Psql = Join-Path $PgBin "psql.exe"
 $RedisServer = Join-Path $RedisDir "redis-server.exe"
 $RedisCli = Join-Path $RedisDir "redis-cli.exe"
-$PythonExe = "c:\Pixer\backend\.venv\Scripts\python.exe"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$PythonExe = Join-Path $RepoRoot "backend\.venv\Scripts\python.exe"
 if (-not (Test-Path $PythonExe)) {
-    $PythonExe = "C:\Users\ST\AppData\Local\Python\bin\python3.12.exe"
+    $cmdPy = Get-Command python -ErrorAction SilentlyContinue
+    if ($cmdPy) {
+        $PythonExe = $cmdPy.Source
+    }
 }
 
 function Invoke-NativeQuiet([string]$Exe, [string[]]$ArgList) {
@@ -43,26 +47,85 @@ function Invoke-NativeQuiet([string]$Exe, [string[]]$ArgList) {
     }
 }
 
+function Test-PostgresReady {
+    if (Test-Path $PgIsReady) {
+        $res = Invoke-NativeQuiet $PgIsReady @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic")
+        return ($res.ExitCode -eq 0)
+    }
+    $pyCode = "import socket; s = socket.socket(); s.settimeout(1.0); rc = s.connect_ex(('127.0.0.1', 5432)); s.close(); print('OK' if rc == 0 else 'NO')"
+    $out = (& $PythonExe -c $pyCode 2>$null | Out-String).Trim()
+    return ($out -eq "OK")
+}
+
+function Ensure-DatabasesAndVector {
+    if (Test-Path $Psql) {
+        $env:PGPASSWORD = "grabpic_dev_password"
+        $dbRes = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "postgres", "-tAc", "SELECT 1 FROM pg_database WHERE datname='grabpic'")
+        if ($dbRes.StdOut -ne "1") {
+            $mk = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "postgres", "-c", "CREATE DATABASE grabpic;")
+            if ($mk.ExitCode -ne 0) { throw "CREATE DATABASE grabpic failed: $($mk.StdErr)" }
+        }
+        $testDbRes = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "postgres", "-tAc", "SELECT 1 FROM pg_database WHERE datname='grabpic_test'")
+        if ($testDbRes.StdOut -ne "1") {
+            $mk = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "postgres", "-c", "CREATE DATABASE grabpic_test;")
+            if ($mk.ExitCode -ne 0) { throw "CREATE DATABASE grabpic_test failed: $($mk.StdErr)" }
+        }
+        $ext1 = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "grabpic", "-c", "CREATE EXTENSION IF NOT EXISTS vector;")
+        if ($ext1.ExitCode -ne 0) { throw "CREATE EXTENSION vector (grabpic) failed: $($ext1.StdErr)" }
+        $ext2 = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "grabpic_test", "-c", "CREATE EXTENSION IF NOT EXISTS vector;")
+        if ($ext2.ExitCode -ne 0) { throw "CREATE EXTENSION vector (grabpic_test) failed: $($ext2.StdErr)" }
+        return
+    }
+
+    $pyScript = @'
+import psycopg
+dsn_base = "postgresql://grabpic:grabpic_dev_password@127.0.0.1:5432"
+with psycopg.connect(f"{dsn_base}/postgres", autocommit=True) as conn:
+    for dbname in ("grabpic", "grabpic_test"):
+        exists = conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (dbname,)).fetchone()
+        if not exists:
+            conn.execute(f"CREATE DATABASE {dbname}")
+for dbname in ("grabpic", "grabpic_test"):
+    with psycopg.connect(f"{dsn_base}/{dbname}", autocommit=True) as conn:
+        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+'@
+    $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($pyScript))
+    & $PythonExe -c "import base64; exec(base64.b64decode('$b64').decode('utf-8'))"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to initialize grabpic databases and pgvector extension via psycopg"
+    }
+}
+
 function Start-DetachedProcess([string]$ExePath, [string[]]$ArgList, [string]$LogFile) {
     $argJson = ConvertTo-Json -Compress -InputObject $ArgList
-    $argB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($argJson))
+    $rawB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($argJson))
     $pyCode = @"
 import base64, json, subprocess, sys
 exe, args_b64, log_path = sys.argv[1], sys.argv[2], sys.argv[3]
 args = json.loads(base64.b64decode(args_b64).decode('utf-8'))
-flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+base_flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
 with open(log_path, 'ab') as logf:
-    p = subprocess.Popen(
-        [exe, *args],
-        stdin=subprocess.DEVNULL,
-        stdout=logf,
-        stderr=subprocess.STDOUT,
-        close_fds=True,
-        creationflags=flags,
-    )
+    try:
+        p = subprocess.Popen(
+            [exe, *args],
+            stdin=subprocess.DEVNULL,
+            stdout=logf,
+            stderr=subprocess.STDOUT,
+            close_fds=True,
+            creationflags=base_flags | getattr(subprocess, 'CREATE_BREAKAWAY_FROM_JOB', 0x01000000),
+        )
+    except OSError:
+        p = subprocess.Popen(
+            [exe, *args],
+            stdin=subprocess.DEVNULL,
+            stdout=logf,
+            stderr=subprocess.STDOUT,
+            close_fds=True,
+            creationflags=base_flags,
+        )
     print(p.pid)
 "@
-    $pidOut = & $PythonExe -c $pyCode $ExePath $argB64 $LogFile
+    $pidOut = & $PythonExe -c $pyCode $ExePath $rawB64 $LogFile
     return [int]($pidOut | Select-Object -Last 1)
 }
 
@@ -91,8 +154,7 @@ function Ensure-Initialized {
 function Start-Services {
     Ensure-Initialized
 
-    $pgCheck = Invoke-NativeQuiet $PgIsReady @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic")
-    if ($pgCheck.ExitCode -ne 0) {
+    if (-not (Test-PostgresReady)) {
         $stalePid = Join-Path $PgData "postmaster.pid"
         if (Test-Path $stalePid) {
             $st = Invoke-NativeQuiet $PgCtl @("-D", $PgData, "status")
@@ -101,35 +163,22 @@ function Start-Services {
             }
         }
         $null = Start-DetachedProcess -ExePath $PostgresExe -ArgList @("-D", $PgData, "-p", "5432", "-h", "127.0.0.1") -LogFile $PgLog
+        $pgReady = $false
         for ($i = 0; $i -lt 40; $i++) {
-            $pgCheck = Invoke-NativeQuiet $PgIsReady @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic")
-            if ($pgCheck.ExitCode -eq 0) { break }
+            if (Test-PostgresReady) { $pgReady = $true; break }
             Start-Sleep -Milliseconds 250
         }
-        if ($pgCheck.ExitCode -ne 0) {
+        if (-not $pgReady) {
             throw "PostgreSQL failed to accept connections"
         }
     }
 
-    $env:PGPASSWORD = "grabpic_dev_password"
-    $dbRes = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "postgres", "-tAc", "SELECT 1 FROM pg_database WHERE datname='grabpic'")
-    if ($dbRes.StdOut -ne "1") {
-        $mk = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "postgres", "-c", "CREATE DATABASE grabpic;")
-        if ($mk.ExitCode -ne 0) { throw "CREATE DATABASE grabpic failed: $($mk.StdErr)" }
-    }
-    $testDbRes = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "postgres", "-tAc", "SELECT 1 FROM pg_database WHERE datname='grabpic_test'")
-    if ($testDbRes.StdOut -ne "1") {
-        $mk = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "postgres", "-c", "CREATE DATABASE grabpic_test;")
-        if ($mk.ExitCode -ne 0) { throw "CREATE DATABASE grabpic_test failed: $($mk.StdErr)" }
-    }
-    $ext1 = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "grabpic", "-c", "CREATE EXTENSION IF NOT EXISTS vector;")
-    if ($ext1.ExitCode -ne 0) { throw "CREATE EXTENSION vector (grabpic) failed: $($ext1.StdErr)" }
-    $ext2 = Invoke-NativeQuiet $Psql @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic", "-d", "grabpic_test", "-c", "CREATE EXTENSION IF NOT EXISTS vector;")
-    if ($ext2.ExitCode -ne 0) { throw "CREATE EXTENSION vector (grabpic_test) failed: $($ext2.StdErr)" }
+    Ensure-DatabasesAndVector
 
     $rCheck = Invoke-NativeQuiet $RedisCli @("-h", "127.0.0.1", "-p", "6379", "ping")
     if ($rCheck.StdOut -ne "PONG") {
-        $redisPid = Start-DetachedProcess -ExePath $RedisServer -ArgList @("--port", "6379", "--bind", "127.0.0.1", "--dir", $RedisData, "--appendonly", "yes") -LogFile $RedisLog
+        $redisDataSlash = ($RedisData -replace '\\', '/')
+        $redisPid = Start-DetachedProcess -ExePath $RedisServer -ArgList @("--port", "6379", "--bind", "127.0.0.1", "--dir", $redisDataSlash, "--appendonly", "yes") -LogFile $RedisLog
         [System.IO.File]::WriteAllText($RedisPidFile, [string]$redisPid)
         for ($i = 0; $i -lt 25; $i++) {
             Start-Sleep -Milliseconds 200
@@ -162,9 +211,9 @@ function Stop-Services {
 }
 
 function Show-Status {
-    $pgCheck = Invoke-NativeQuiet $PgIsReady @("-h", "127.0.0.1", "-p", "5432", "-U", "grabpic")
+    $pgOk = Test-PostgresReady
     $rCheck = Invoke-NativeQuiet $RedisCli @("-h", "127.0.0.1", "-p", "6379", "ping")
-    Write-Output ("PostgreSQL: " + $pgCheck.StdOut)
+    Write-Output ("PostgreSQL: " + ($(if ($pgOk) { "accepting connections" } else { "DOWN" })))
     Write-Output ("Redis: " + ($(if ($rCheck.StdOut -eq "PONG") { "PONG" } else { "DOWN" })))
 }
 

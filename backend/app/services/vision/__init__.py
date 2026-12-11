@@ -1,0 +1,105 @@
+"""GRABPIC local computer vision package (Phase 2)."""
+
+from app.services.vision.exceptions import (
+    DecompressionBombError,
+    FaceAlignmentError,
+    FaceDetectionError,
+    FaceEmbeddingError,
+    FaceQualityError,
+    ImageDecodeError,
+    ImageValidationError,
+    ModelUnavailableError,
+    ModelVerificationError,
+    VisionError,
+)
+from app.services.vision.face_aligner import AlignedFace, align_face, validate_alignment_inputs
+from app.services.vision.face_detector import (
+    BoundingBox,
+    DetectedFace,
+    DetectionResult,
+    FaceLandmarks,
+    RejectedFace,
+    deduplicate_detection_rows,
+    detect_faces,
+    validate_raw_detection_row,
+)
+from app.services.vision.face_embedder import (
+    FaceEmbeddingResult,
+    check_embedding_compatibility,
+    cosine_similarity,
+    extract_face_embedding,
+    validate_embedding_vector,
+)
+from app.services.vision.image_preprocessor import (
+    PreprocessedImage,
+    PreprocessingConfig,
+    managed_temp_dir,
+    preprocess_image_bytes,
+)
+from app.services.vision.model_loader import (
+    LoadedModelBundle,
+    VisionModelManager,
+    WorkerVisionHealth,
+    get_vision_model_manager,
+    reset_vision_model_manager,
+)
+from app.services.vision.model_registry import (
+    REGISTERED_MODELS,
+    ModelSpec,
+    compute_file_sha256,
+    get_model_spec,
+    list_registered_models,
+    verify_model_file,
+)
+from app.services.vision.quality_checker import (
+    FaceQualityResult,
+    QualityConfig,
+    assess_face_quality,
+)
+
+__all__ = [
+    "AlignedFace",
+    "BoundingBox",
+    "DecompressionBombError",
+    "DetectedFace",
+    "DetectionResult",
+    "FaceAlignmentError",
+    "FaceDetectionError",
+    "FaceEmbeddingError",
+    "FaceEmbeddingResult",
+    "FaceLandmarks",
+    "FaceQualityError",
+    "FaceQualityResult",
+    "ImageDecodeError",
+    "ImageValidationError",
+    "LoadedModelBundle",
+    "ModelSpec",
+    "ModelUnavailableError",
+    "ModelVerificationError",
+    "PreprocessedImage",
+    "PreprocessingConfig",
+    "QualityConfig",
+    "REGISTERED_MODELS",
+    "RejectedFace",
+    "VisionError",
+    "VisionModelManager",
+    "WorkerVisionHealth",
+    "align_face",
+    "assess_face_quality",
+    "check_embedding_compatibility",
+    "compute_file_sha256",
+    "cosine_similarity",
+    "deduplicate_detection_rows",
+    "detect_faces",
+    "extract_face_embedding",
+    "get_model_spec",
+    "get_vision_model_manager",
+    "list_registered_models",
+    "managed_temp_dir",
+    "preprocess_image_bytes",
+    "reset_vision_model_manager",
+    "validate_alignment_inputs",
+    "validate_embedding_vector",
+    "validate_raw_detection_row",
+    "verify_model_file",
+]
