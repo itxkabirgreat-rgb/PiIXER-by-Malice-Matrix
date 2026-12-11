@@ -28,6 +28,12 @@ def create_celery_app() -> Celery:
         worker_prefetch_multiplier=1,
         worker_hijack_root_logger=False,
         broker_connection_retry_on_startup=True,
+        beat_schedule={
+            "recover-processing-and-clean-search-data-every-minute": {
+                "task": "grabpic.recover_stale_jobs",
+                "schedule": 60.0,
+            },
+        },
     )
     return celery
 

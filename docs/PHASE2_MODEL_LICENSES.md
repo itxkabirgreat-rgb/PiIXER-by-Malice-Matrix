@@ -32,3 +32,7 @@
 - `VisionModelManager.ensure_loaded()` calls `verify_model_file(..., require_checksum=cfg.vision_require_model_checksum)` before instantiating OpenCV DNN handles.
 - If a weight file is missing, empty (0 bytes), resized, or its SHA-256 differs from `REGISTERED_MODELS`, loading raises `ModelVerificationError` (subclass of `ModelUnavailableError`), marks the worker health state `degraded=True`, and prevents any job or photo from being marked processed.
 - Upon model creation (`_create_and_probe`), the loader executes a CPU/device smoke probe (`FaceRecognizerSF.feature` on a `112x112x3` array) and inspects the real returned vector dimension rather than assuming `128`. Any mismatch fails fast with `vision_model_dimension_mismatch`.
+
+## Clean checkout model provisioning
+
+The ONNX files are intentionally ignored by Git. From the repository root run python backend/scripts/download_vision_models.py before building Docker images or starting inference. The downloader uses the registry-pinned OpenCV Zoo commit, streams to a temporary file, validates expected bytes and SHA-256, then atomically installs each weight. Existing valid files are re-used. License notices remain tracked alongside the model directory.

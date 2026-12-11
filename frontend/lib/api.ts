@@ -5,6 +5,10 @@ import type {
   EventItem,
   EventListResponse,
   EventPublicResponse,
+  ConsentResponse,
+  EventProcessingProgress,
+  ProcessingJobList,
+  SearchResultsResponse,
   PhotoListResponse,
   QRMetadata,
   StorageProvider,
@@ -266,5 +270,48 @@ export const api = {
 
   getPublicEvent(token: string): Promise<EventPublicResponse> {
     return requestJson<EventPublicResponse>(`/api/public/events/${encodeURIComponent(token)}`);
+  },
+
+  recordPublicConsent(eventSlug: string, eventToken: string, consentVersion: string): Promise<ConsentResponse> {
+    return requestJson<ConsentResponse>(`/api/public/events/${encodeURIComponent(eventSlug)}/consent`, {
+      method: "POST",
+      headers: { "X-Event-Token": eventToken },
+      body: JSON.stringify({ accepted: true, consent_version: consentVersion }),
+    });
+  },
+
+  searchPublicEvent(
+    eventSlug: string,
+    eventToken: string,
+    searchToken: string,
+    file: File,
+  ): Promise<SearchResultsResponse> {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return requestJson<SearchResultsResponse>(
+      `/api/public/events/${encodeURIComponent(eventSlug)}/search?limit=50&offset=0`,
+      {
+        method: "POST",
+        headers: { "X-Event-Token": eventToken, "X-Search-Token": searchToken },
+        body: form,
+      },
+    );
+  },
+
+  getEventProcessingProgress(eventId: string): Promise<EventProcessingProgress> {
+    return requestJson<EventProcessingProgress>(`/api/events/${eventId}/processing-status`);
+  },
+
+  listEventProcessingJobs(eventId: string, status = "FAILED"): Promise<ProcessingJobList> {
+    const query = new URLSearchParams({ status, limit: "20", offset: "0" });
+    return requestJson<ProcessingJobList>(`/api/events/${eventId}/processing-jobs?${query.toString()}`);
+  },
+
+  retryPhotoProcessing(photoId: string): Promise<{ photo_id: string; job_id: string; status: string; broker_enqueued: boolean }> {
+    return requestJson(`/api/photos/${photoId}/retry`, { method: "POST" });
+  },
+
+  retryFailedEventJobs(eventId: string): Promise<{ event_id: string; requeued_count: number; broker_enqueued_count: number }> {
+    return requestJson(`/api/events/${eventId}/processing-jobs/retry-failed`, { method: "POST" });
   },
 };

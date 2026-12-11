@@ -32,3 +32,7 @@ Every extracted or queried embedding passes through `validate_embedding_vector()
 - `FaceVectorMatch.similarity = 1.0 - float(cosine_distance)` (clamped to `[-1.0, 1.0]`), matching `cosine_similarity(u, v)` on unit vectors within floating-point tolerance (`< 1e-4`).
 - Similarity score is raw cosine similarity in `[-1.0, 1.0]`, **not** a calibrated identity probability. Threshold calibration requires consented labeled same-person/different-person datasets in Part 3.
 - Public & organizer API schemas (`FaceDetectionSummaryResponse`, `EventFaceStatisticsResponse`, `PhotoProcessingStatusResponse`) never return `Face.embedding` arrays.
+
+## Labeled-pair evaluation status
+
+The implementation provides backend/scripts/evaluate_face_thresholds.py for consented external image pairs. It computes real embeddings with the active local models and reports TP, FP, TN, FN, precision, recall, false-acceptance and false-rejection rates at candidate thresholds. ROC/AUC is emitted only with at least 50 labeled pairs and both classes. Images/vectors are not written to the production database. No labeled dataset has been supplied, so threshold calibration is INCOMPLETE and these vectors do not establish identity accuracy.

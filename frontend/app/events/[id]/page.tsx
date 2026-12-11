@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { QrCode, UploadCloud, Settings, Trash2, Download, HardDrive } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { QrCodePanel } from "@/components/QrCodePanel";
+import { EventProcessingPanel } from "@/components/EventProcessingPanel";
 import { api, ApiClientError } from "@/lib/api";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import type { EventItem, PhotoItem, QRMetadata } from "@/types/api";
@@ -139,6 +140,8 @@ export default function EventDetailPage() {
           </div>
 
           <QrCodePanel eventId={event.id} initialQr={qr} eventStatus={event.status} onUpdated={setQr} />
+
+          <EventProcessingPanel eventId={event.id} />
 
           <section className="space-y-3">
             <div className="flex items-center justify-between">

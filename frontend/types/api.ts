@@ -50,7 +50,9 @@ export interface EventPublicResponse {
   location: string | null;
   status: string;
   photo_count: number;
+  public_slug: string;
   phase2_ready: boolean;
+  consent_notice: ConsentNotice;
 }
 
 export interface QRMetadata {
@@ -195,4 +197,106 @@ export interface ApiErrorPayload {
   message?: string;
   request_id?: string | null;
   details?: Record<string, unknown>;
+}
+
+
+export interface ConsentNotice {
+  consent_version: string;
+  purpose: string;
+  face_processing_explanation: string;
+  embedding_explanation: string;
+  retention_policy: string;
+  score_disclaimer: string;
+}
+
+export interface ConsentResponse {
+  search_id: string;
+  search_token: string;
+  event_slug: string;
+  consent_accepted: boolean;
+  consent_version: string;
+  consented_at: string;
+  status: string;
+  expires_at: string;
+  consent_notice: ConsentNotice;
+}
+
+export interface SearchMatch {
+  photo_id: string;
+  match_score: number;
+  score_type: "cosine_similarity";
+  matched_face_count: number;
+  thumbnail_url: string;
+  download_url: string;
+  url_expires_at: string;
+}
+
+export interface SearchResultsResponse {
+  search_id: string;
+  search_token: string | null;
+  event_slug: string;
+  status: string;
+  index_status: "complete" | "indexing_in_progress" | "partial" | "empty";
+  index_notice: string | null;
+  score_type: "cosine_similarity";
+  score_disclaimer: string;
+  threshold_used: number | null;
+  total_matches: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+  results: SearchMatch[];
+}
+
+export interface EventProcessingProgress {
+  event_id: string;
+  total_photos: number;
+  pending: number;
+  queued: number;
+  processing: number;
+  retrying: number;
+  completed: number;
+  completed_no_faces: number;
+  partially_completed: number;
+  failed: number;
+  total_detected_faces: number;
+  total_rejected_faces: number;
+  worker_vision_health: {
+    healthy: boolean;
+    degraded: boolean;
+    reason: string | null;
+    device_mode: string;
+    detector_model_key: string | null;
+    recognizer_model_key: string | null;
+    embedding_dimension: number | null;
+  };
+}
+
+export interface ProcessingJob {
+  id: string;
+  photo_id: string;
+  event_id: string;
+  job_type: string;
+  idempotency_key: string;
+  status: string;
+  attempts: number;
+  max_attempts: number;
+  retryable: boolean | null;
+  error_code: string | null;
+  last_error: string | null;
+  faces_detected_count: number;
+  faces_rejected_count: number;
+  queued_at: string;
+  started_at: string | null;
+  heartbeat_at: string | null;
+  next_retry_at: string | null;
+  completed_at: string | null;
+  updated_at: string;
+}
+
+export interface ProcessingJobList {
+  items: ProcessingJob[];
+  total: number;
+  limit: number;
+  offset: number;
 }

@@ -60,3 +60,28 @@ All routes enforce `event.organizer_id == current_user.id`.
 | `GET` | `/api/events/{event_id}/qr` | Return QR metadata (`format=json`), PNG (`format=png`), or SVG (`format=svg`) |
 | `POST` | `/api/events/{event_id}/qr/regenerate` | Rotate active token (`rotate_token=true`, revoking old tokens) or refresh for updated `PUBLIC_BASE_URL` |
 | `GET` | `/api/public/events/{token}` | Public attendee lookup validating active non-revoked token and active event |
+
+
+## Phase 2 Processing
+
+| Method | Path | Description |
+|---|---|---|
+| GET | /api/events/{event_id}/processing-status | Event processing counts and API-process vision readiness |
+| GET | /api/events/{event_id}/processing-jobs | Paginated job status and safe failure metadata |
+| GET | /api/photos/{photo_id}/processing-status | Photo job state and safe face geometry/provenance |
+| POST | /api/photos/{photo_id}/retry | Retry one eligible photo |
+| POST | /api/events/{event_id}/processing-jobs/retry-failed | Retry eligible failures in an event |
+| GET | /api/events/{event_id}/face-statistics | Aggregate face counts and model provenance; no raw vectors |
+
+## Phase 2 Public Attendee Search
+
+| Method | Path | Description |
+|---|---|---|
+| GET | /api/public/events/{token} | Resolve active QR and return event metadata and consent disclosure |
+| POST | /api/public/events/{event_slug}/consent | Record accepted consent and issue short-lived hashed session token |
+| POST | /api/public/events/{event_slug}/search | Process a single selfie transiently and return event-scoped matches |
+| GET | /api/public/search/{search_id}/status | Read status using the temporary session token |
+| GET | /api/public/search/{search_id}/results | Paginate authorized matches with fresh signed media links |
+| GET | /api/public/search/{search_id}/photos/{photo_id} | Fetch only a matched thumbnail/original using expiring signature |
+
+The search similarity is cosine similarity, not a probability. Thresholds remain configurable and uncalibrated pending consented labeled-pair evaluation. See docs/PHASE2_SEARCH.md and docs/PHASE2_PRIVACY.md.

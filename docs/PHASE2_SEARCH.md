@@ -68,3 +68,9 @@ All exceptions return sanitized JSON (`ErrorResponse`) via FastAPI exception han
   - Phase 2 Part 1 Vision (`12` passed)
   - Phase 2 Part 2 Embeddings/pgvector/Celery/Progress (`7` passed)
   - Phase 2 Part 3 Search/Consent/Errors/Privacy ([test_phase2_part3_search_privacy.py](file:///d:/grabpic/PiIXER-by-Malice-Matrix/backend/tests/test_phase2_part3_search_privacy.py): `3` passed end-to-end tests covering all Section 6 & 7 cases).
+
+## Part 4 attendee interface and calibration
+
+The attendee route at frontend/app/e/[token]/page.tsx now consumes the event disclosure, obtains consent through the consent API, uploads one selfie through the search API, and renders backend-provided loading, error, empty-result, indexing notice, and signed result states. The organizer event page consumes processing-status and processing-job APIs for actual counts, failures, and retries.
+
+Calibration script: backend/scripts/evaluate_face_thresholds.py. Input is an external CSV with left_image,right_image,same_person columns. Keep consented source images outside production storage and the production database. No labeled pairs were available for this report; the 0.45 default remains an uncalibrated configurable threshold.

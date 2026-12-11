@@ -29,6 +29,12 @@
 
 ## 5. Known Privacy & Security Limitations (Honest Scope)
 1. **Fallback Rate Limiter Scope:** If Redis becomes unreachable, `rate_limit.py` falls back to per-process in-memory buckets (`_MEMORY_COUNTERS`), which enforce limits per worker process rather than globally across replicas until Redis recovers.
-2. **Proxy IP Trust:** Rate limiting hashes `X-Forwarded-For` first hop; production deployments should terminate TLS behind the trusted Nginx reverse proxy stripping spoofed client `X-Forwarded-For` headers.
+2. **Proxy IP Trust:** Rate limiting hashes X-Forwarded-For first hop. The included Nginx config now overwrites this header from the direct remote address, preventing caller-controlled first-hop values through that proxy. Other ingress proxies must do the same; external TLS termination is still required for public deployment.
 3. **Model Threshold Calibration Pending:** Similarity threshold (`0.45`) and minimum floor (`0.35`) are conservative uncalibrated defaults until **Part 4** runs formal evaluation on consented labeled image pairs.
 4. **QR Token Possession Model:** Public attendee access grants event search capability to holders of the active QR token; event organizers can rotate or revoke tokens anytime via `POST /api/events/{event_id}/qr/regenerate` or deactivate the event.
+
+## Part 4 operational notes
+
+The recovery/cleanup task is scheduled every minute by Celery Beat and the Compose stack starts a single scheduler service. The scheduler and worker were added to the local Compose topology; runtime health and cleanup still require the blocked test gates to be rerun.
+
+The current attendee UI displays the API-provided consent notice before allowing search. Consent is recorded immediately before the selfie request. No real-world labeled evaluation or privacy certification is claimed.

@@ -1,6 +1,6 @@
 # GRABPIC — AI-Powered Event Photograph Retrieval Platform
 
-**Current Milestone:** Phase 1 — Foundation, Authentication, PostgreSQL + pgvector Schema, Dual Storage (Local + S3/R2), Event CRUD, Dynamic QR Codes, Bulk Photo Ingestion & Organizer Console.
+**Current Milestone:** Phase 2 indexing and event-scoped selfie search are implemented with minimal attendee and organizer workflows. Final runtime gates, labeled-pair calibration, and performance benchmarks remain unverified; see PHASE2_COMPLETION_REPORT.md.
 
 ---
 
@@ -42,6 +42,8 @@ c:\Pixer\ (GRABPIC)
 #### Windows PowerShell
 ```powershell
 Copy-Item .env.example .env
+# Fetch pinned, checksum-verified ONNX weights before building the backend image
+python .\backend\scripts\download_vision_models.py
 # Edit .env to set SECRET_KEY, TOKEN_ENCRYPTION_KEY, and PUBLIC_BASE_URL
 docker compose up -d --build
 ```
@@ -49,6 +51,8 @@ docker compose up -d --build
 #### Linux / macOS
 ```bash
 cp .env.example .env
+# Fetch pinned, checksum-verified ONNX weights before building the backend image
+python backend/scripts/download_vision_models.py
 # Edit .env to set SECRET_KEY, TOKEN_ENCRYPTION_KEY, and PUBLIC_BASE_URL
 docker compose up -d --build
 ```
@@ -68,13 +72,23 @@ Copy-Item .env.example .env
 powershell -ExecutionPolicy Bypass -File .\scripts\dev-services.ps1 -Action start
 
 # 3. Backend setup, migrations, and API server
+# Download pinned model weights from the repository root first
+python .\backend\scripts\download_vision_models.py
 cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\alembic.exe upgrade head
 .\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000 --loop app.core.loop:create_selector_event_loop
 
-# 4. In a second PowerShell window — Frontend setup & dev server
+# 4. In a second PowerShell window - start the background indexer
+cd backend
+.venv/Scripts/celery.exe -A app.core.celery_app:celery_app worker -Q grabpic_phase2_jobs --pool=solo -l info
+
+# 5. In a third PowerShell window - start recovery and privacy cleanup
+cd backend
+.venv/Scripts/celery.exe -A app.core.celery_app:celery_app beat -l info
+
+# 6. In another PowerShell window - frontend setup and dev server
 cd frontend
 npm.cmd install
 npm.cmd run dev
@@ -84,6 +98,7 @@ npm.cmd run dev
 
 ```bash
 cp .env.example .env
+python backend/scripts/download_vision_models.py
 # Ensure PostgreSQL (with pgvector extension) and Redis are running on localhost:5432 and 6379
 
 cd backend
@@ -93,7 +108,13 @@ pip install -e ".[dev]"
 alembic upgrade head
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-# In a second terminal:
+# In a second terminal, start a Celery worker from backend/:
+celery -A app.core.celery_app:celery_app worker -Q grabpic_phase2_jobs --concurrency=2 -l info
+
+# In a third terminal, start the recovery/privacy scheduler from backend/:
+celery -A app.core.celery_app:celery_app beat -l info
+
+# In another terminal:
 cd frontend
 npm install
 npm run dev
@@ -134,5 +155,6 @@ npx playwright test
 - [Local Setup](docs/LOCAL_SETUP.md)
 - [Cloud & R2 Setup](docs/CLOUD_SETUP.md)
 - [Security Controls](docs/SECURITY.md)
-- [Phase 1 Completion Report](PHASE1_COMPLETION_REPORT.md)
-- [Phase 2 Handoff](docs/PHASE1_HANDOFF.md)
+- [Phase 2 Completion Report](PHASE2_COMPLETION_REPORT.md)
+- [Phase 2 Benchmarks](docs/PHASE2_BENCHMARKS.md)
+- [Phase 2 Handoff](docs/PHASE2_HANDOFF.md)

@@ -73,3 +73,9 @@ All routes require organizer authentication and `get_owned_event` / `get_owned_p
 - `POST /api/photos/{photo_id}/retry` — manual single-photo retry resetting `attempts=0` and re-enqueueing Celery.
 - `POST /api/events/{event_id}/processing-jobs/retry-failed` — batch retry of failed/retrying event photos (with optional `include_no_faces=true`).
 - `GET /api/events/{event_id}/face-statistics` — aggregate detected-face metrics and model provenance grouped across event faces.
+
+## Part 4 runtime wiring
+
+The Compose stack includes a dedicated Celery worker and a Celery Beat scheduler. The worker consumes grabpic_phase2_jobs at concurrency 2 by default. Beat sends grabpic.recover_stale_jobs every 60 seconds; that task resets stale jobs, dispatches due work, and performs expired-search/temp-directory cleanup. Run exactly one Beat scheduler.
+
+Before building from a clean checkout, run python backend/scripts/download_vision_models.py. The script fetches the pinned upstream artifacts and rejects size or SHA-256 mismatches. Real worker concurrency and recovery behavior remain subject to the Part 4 gate results.
