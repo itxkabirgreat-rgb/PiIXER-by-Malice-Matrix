@@ -119,12 +119,13 @@ class FaceDetectionError(VisionError):
         message: str = "Face detection execution failed",
         *,
         error_code: str = "face_detection_failed",
+        status_code: int = 500,
         retryable: bool = True,
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
             message,
-            status_code=500,
+            status_code=status_code,
             error_code=error_code,
             retryable=retryable,
             details=details,
@@ -177,12 +178,34 @@ class FaceEmbeddingError(VisionError):
         message: str = "Face embedding extraction or validation failed",
         *,
         error_code: str = "face_embedding_failed",
+        status_code: int = 500,
         retryable: bool = False,
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
             message,
-            status_code=500,
+            status_code=status_code,
+            error_code=error_code,
+            retryable=retryable,
+            details=details,
+        )
+
+
+class VectorSearchError(VisionError):
+    """Raised when pgvector similarity search fails at runtime."""
+
+    def __init__(
+        self,
+        message: str = "Vector similarity search failed",
+        *,
+        error_code: str = "vector_search_failed",
+        status_code: int = 503,
+        retryable: bool = True,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code=status_code,
             error_code=error_code,
             retryable=retryable,
             details=details,

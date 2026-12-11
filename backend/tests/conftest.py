@@ -105,7 +105,8 @@ async def clean_db() -> AsyncIterator[None]:
     async with factory() as session:
         await session.execute(
             text(
-                "TRUNCATE TABLE audit_logs, storage_deletion_tasks, faces, processing_jobs, "
+                "TRUNCATE TABLE audit_logs, storage_deletion_tasks, "
+                "search_session_matches, search_sessions, faces, processing_jobs, "
                 "upload_batch_items, photos, upload_batches, event_access_tokens, "
                 "events, user_sessions, users RESTART IDENTITY CASCADE"
             )

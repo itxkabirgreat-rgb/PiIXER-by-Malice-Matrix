@@ -31,7 +31,7 @@ async def test_alembic_current_matches_head(db_session: AsyncSession) -> None:
         await db_session.execute(text("SELECT version_num FROM alembic_version"))
     ).scalar_one()
     assert version == expected_head
-    assert expected_head == "0002_phase2_faces_and_jobs"
+    assert expected_head == "0003_phase2_search_sessions"
 
 
 def test_alembic_downgrade_and_upgrade_roundtrip() -> None:

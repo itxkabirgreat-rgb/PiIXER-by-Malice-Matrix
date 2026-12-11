@@ -16,6 +16,7 @@ from app.services.jobs.pipeline import (
     process_photo_job_sync,
     recover_stuck_and_pending_jobs_sync,
 )
+from app.services.search.service import cleanup_stale_temp_selfies_and_sessions_sync
 from app.services.vision import ModelUnavailableError, get_vision_model_manager
 
 logger = get_logger(__name__)
@@ -86,15 +87,31 @@ def recover_stale_jobs_task(
 ) -> dict[str, int]:
     """Recover stuck PROCESSING jobs and re-dispatch due QUEUED/RETRYING jobs from DB."""
     settings = get_settings()
+    session_factory = get_sync_session_factory()
     summary = recover_stuck_and_pending_jobs_sync(
-        get_sync_session_factory(),
+        session_factory,
         stuck_after_seconds=stuck_after_seconds,
         dispatch_to_broker=dispatch_to_broker,
         settings=settings,
     )
+    with session_factory() as session:
+        privacy_summary = cleanup_stale_temp_selfies_and_sessions_sync(
+            session,
+            settings=settings,
+        )
     return {
         "stuck_reset_to_retrying": summary.stuck_reset_to_retrying,
         "stuck_marked_failed": summary.stuck_marked_failed,
         "requeued_to_broker": summary.requeued_to_broker,
         "broker_dispatch_failures": summary.broker_dispatch_failures,
+        **privacy_summary,
     }
+
+
+@celery_app.task(name="grabpic.cleanup_search_privacy")
+def cleanup_search_privacy_task() -> dict[str, int]:
+    """Run stale temporary selfie directory cleanup and expired SearchSession purging."""
+    settings = get_settings()
+    session_factory = get_sync_session_factory()
+    with session_factory() as session:
+        return cleanup_stale_temp_selfies_and_sessions_sync(session, settings=settings)

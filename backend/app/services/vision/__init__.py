@@ -10,6 +10,7 @@ from app.services.vision.exceptions import (
     ImageValidationError,
     ModelUnavailableError,
     ModelVerificationError,
+    VectorSearchError,
     VisionError,
 )
 from app.services.vision.face_aligner import AlignedFace, align_face, validate_alignment_inputs
@@ -81,6 +82,7 @@ __all__ = [
     "QualityConfig",
     "REGISTERED_MODELS",
     "RejectedFace",
+    "VectorSearchError",
     "VisionError",
     "VisionModelManager",
     "WorkerVisionHealth",

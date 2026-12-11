@@ -109,6 +109,18 @@ class Settings(BaseSettings):
     processing_retry_backoff_max_seconds: int = Field(default=900, ge=10, le=86400)
     processing_stuck_timeout_seconds: int = Field(default=300, ge=30, le=86400)
 
+    # Event-Scoped Selfie Search, Consent & Privacy (Phase 2 Part 3)
+    search_consent_version: str = "v1-2026-12"
+    search_session_ttl_seconds: int = Field(default=900, ge=60, le=86400)
+    search_media_url_ttl_seconds: int = Field(default=120, ge=15, le=1800)
+    search_selfie_max_file_bytes: int = Field(default=10_485_760, ge=1024, le=26_214_400)
+    search_similarity_threshold: float = Field(default=0.45, ge=-1.0, le=1.0)
+    search_min_similarity_threshold: float = Field(default=0.35, ge=-1.0, le=1.0)
+    search_max_results: int = Field(default=100, ge=1, le=500)
+    search_rate_limit_requests: int = Field(default=20, ge=1, le=1000)
+    search_rate_limit_window_seconds: int = Field(default=60, ge=5, le=3600)
+    search_temp_stale_seconds: int = Field(default=300, ge=30, le=86400)
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: str) -> str:
@@ -147,6 +159,10 @@ class Settings(BaseSettings):
     def validate_cross_fields(self) -> Settings:
         if self.max_upload_batch_bytes < self.max_upload_file_bytes:
             raise ValueError("MAX_UPLOAD_BATCH_BYTES must be >= MAX_UPLOAD_FILE_BYTES")
+        if self.search_similarity_threshold < self.search_min_similarity_threshold:
+            raise ValueError(
+                "SEARCH_SIMILARITY_THRESHOLD must be >= SEARCH_MIN_SIMILARITY_THRESHOLD"
+            )
 
         parsed_public = urlparse(self.public_base_url)
         host = (parsed_public.hostname or "").lower()

@@ -25,6 +25,9 @@ _SENSITIVE_KEY_PARTS = (
     "signed_url",
     "presigned",
     "embedding",
+    "vector",
+    "biometric",
+    "face_crop",
     "selfie",
     "csrf",
 )

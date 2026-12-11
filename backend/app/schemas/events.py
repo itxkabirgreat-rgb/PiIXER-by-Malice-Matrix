@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.search import ConsentNoticeResponse
 
 StorageProviderType = Literal["local", "s3"]
 EventStatusType = Literal["draft", "active", "inactive"]
@@ -91,4 +93,7 @@ class EventPublicResponse(BaseModel):
     location: str | None
     status: str
     photo_count: int
+    public_slug: str | None = None
     phase2_ready: bool = False
+    consent_notice: ConsentNoticeResponse | None = None
+    extra_metadata: dict[str, Any] | None = None
